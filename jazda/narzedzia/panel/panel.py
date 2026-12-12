@@ -8,7 +8,7 @@ import time
 import webbrowser
 
 D = os.path.dirname(os.path.abspath(__file__))
-PLAN = os.path.join(D, '..', '..', '..', 'notatki', 'podejscie2', 'architektura.html')
+PLAN = os.path.join(D, '..', '..', 'docs', 'architektura.html')
 PORT = 8090
 ROS = "bash -c 'export FASTDDS_BUILTIN_TRANSPORTS=UDPv4; source /opt/ros/jazzy/setup.bash; exec python3 -u - panel_czytnik'"
 USTAWIENIA = dict(w.strip().split('=', 1) for w in open(os.path.join(D, '..', '..', 'laptop', 'ustawienia.env'), encoding='utf-8') if '=' in w)
