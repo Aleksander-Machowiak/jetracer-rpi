@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>JetRacer – panel</title>
+<style>
+:root{color-scheme:light dark;--plane:light-dark(#f3f3f2,#0b0b0b);--card:light-dark(#fff,#191919);--ink:light-dark(#191919,#efefef);--mute:light-dark(#666,#9c9c9c);--grid:light-dark(#e7e7e7,#303030);--s1:light-dark(#257de0,#338ced);--s2:light-dark(#f47230,#e76624);--ok:#0aac23;--warn:#fbb315;--bad:#dc3c3d;--acc:#ffe600}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--plane);color:var(--ink);font:15px/1.45 "Segoe UI",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+header{display:flex;flex-wrap:wrap;gap:10px 24px;align-items:center;padding:14px 20px;background:var(--card)}
+h1{font-size:22px;font-weight:600;margin:0}
+h2{font-size:16px;font-weight:600;margin:0 0 10px}
+header a{color:var(--ink)}header .r{margin-left:auto;display:flex;gap:18px}
+main{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:12px;padding:12px 20px 24px;max-width:1700px;margin:auto}
+section{background:var(--card);border-radius:6px;padding:14px 16px;grid-column:span 4}
+.w12{grid-column:span 12}.w6{grid-column:span 6}.w3{grid-column:span 3}
+.st{display:inline-flex;gap:8px;align-items:center}
+.st i,td i{width:10px;height:10px;border-radius:50%;background:var(--mute);flex:none;display:inline-block}
+i.ok{background:var(--ok)!important}i.warn{background:var(--warn)!important;border-radius:2px!important}i.bad{background:var(--bad)!important;border-radius:0!important;transform:rotate(45deg)}
+#flow{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:22px;list-style:none;margin:0;padding:0}
+#flow li{position:relative;border-left:3px solid var(--grid);padding-left:12px}
+#flow li.on{border-color:var(--acc)}
+#flow small,.mute{color:var(--mute);font-size:13px}
+#flow b{display:block;font-size:24px;font-weight:600;line-height:1.25}
+table{border-collapse:collapse;width:100%}
+td{padding:5px 8px 5px 0;border-top:1px solid var(--grid);vertical-align:top}tr:first-child td{border-top:0}
+td:last-child{text-align:right;padding-right:0}
+svg{display:block;width:100%;height:150px;overflow:visible}
+.key{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;color:var(--mute);min-height:20px}
+.key span{display:inline-flex;gap:6px;align-items:center}.key i{width:14px;height:3px;background:var(--s1)}.key span:nth-child(2) i{background:var(--s2)}
+.log{height:230px;overflow:auto;font-size:13px}.log div{display:grid;grid-template-columns:64px 88px minmax(0,1fr);gap:8px;padding:3px 0;border-top:1px solid var(--grid)}
+.log p{margin:0;color:var(--mute)}.log span:last-child{overflow-wrap:anywhere}
+pre{margin:0;height:230px;overflow:auto;font:12.5px/1.45 Consolas,monospace;white-space:pre-wrap}
+@media(max-width:1100px){section,.w3{grid-column:span 6}.w6,.w12{grid-column:span 12}#flow{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:700px){section,.w3,.w6{grid-column:span 12}}
+</style>
+</head>
+<body>
+<header><h1>JetRacer</h1><span class="st" id="main"></span><span class="st" id="cj"></span><span class="st" id="cr"></span>
+<span class="r"><a href="http://__RP4__:8080" target="_blank">Mapa na żywo</a><a href="/plan" target="_blank">Plan i porównanie</a></span></header>
+<main>
+<section class="w12"><h2>Od komendy do kół</h2><ol id="flow"></ol></section>
+<section class="w3"><h2>Bateria silników, V</h2><div class="key" id="k1"></div><svg id="c1" role="img" aria-label="Napięcie baterii silników"></svg></section>
+<section class="w3"><h2>Prędkość, m/s</h2><div class="key" id="k2"></div><svg id="c2" role="img" aria-label="Prędkość zadana i zmierzona"></svg></section>
+<section class="w3"><h2>Gaz na silniku, %</h2><div class="key" id="k3"></div><svg id="c3" role="img" aria-label="Wypełnienie PWM silnika"></svg></section>
+<section class="w3"><h2>Procesor, %</h2><div class="key" id="k4"></div><svg id="c4" role="img" aria-label="Obciążenie procesorów"></svg></section>
+<section><h2>Dane i tematy ROS</h2><table id="top"></table></section>
+<section><h2>RP4</h2><table id="rp4"></table></section>
+<section><h2>Jetson</h2><table id="jet"></table></section>
+<section><h2>Zdarzenia</h2><div class="log" id="ev"></div></section>
+<section><h2>Ostrzeżenia i błędy ROS</h2><div class="log" id="ros"></div></section>
+<section><h2>Konsola jazdy</h2><pre id="con"></pre></section>
+</main>
+<script>
+{
+const $=i=>document.getElementById(i);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const f=(v,n=2)=>v==null||Number.isNaN(v)?'–':Number(v).toFixed(n).replace('.',',');
+const dot=(s,t)=>`<i class="${s}"></i>${esc(t)}`;
+const put=(id,h)=>{const e=$(id);if(e.dataset.h!==h){e.dataset.h=h;e.innerHTML=h}};
+const rows=(id,a)=>put(id,a.map(r=>`<tr><td><i class="${r[0]}"></i></td><td>${esc(r[1])}</td><td>${esc(r[2])}</td></tr>`).join(''));
+const up=s=>s==null?'–':s<3600?Math.floor(s/60)+' min':Math.floor(s/3600)+' h '+Math.floor(s%3600/60)+' min';
+const C=[['c1','k1',[[1,'bateria']],v=>f(v)+' V',1],['c2','k2',[[2,'zadana'],[3,'zmierzona']],v=>f(v)+' m/s'],['c3','k3',[[4,'gaz']],v=>f(v,0)+' %'],['c4','k4',[[5,'Jetson'],[6,'RP4']],v=>f(v,0)+' %']];
+let hist=[],hover=null;
+const chart=([id,key,ser,fmt,bat])=>{
+const el=$(id),W=el.clientWidth||300,H=150,L=34,B=18,t1=hist.length?hist[hist.length-1][0]:0,t0=t1-600;
+const all=ser.flatMap(s=>hist.map(r=>r[s[0]])).filter(v=>v!=null);
+let lo=bat?9:0,hi=bat?12.8:id==='c2'?0.6:100;
+if(all.length){lo=Math.min(lo,...all);hi=Math.max(hi,...all)}
+const x=t=>L+(W-L-4)*(t-t0)/600,y=v=>8+(H-B-8)*(1-(v-lo)/(hi-lo));
+let s='';
+for(const g of bat?[lo,10.5,hi]:[lo,(lo+hi)/2,hi])s+=`<line x1="${L}" x2="${W}" y1="${y(g)}" y2="${y(g)}" stroke="var(--grid)"/><text x="${L-6}" y="${y(g)+4}" font-size="11.5" text-anchor="end" fill="var(--mute)">${f(g,bat||id==='c2'?1:0)}</text>`;
+for(const m of [10,5,0])s+=`<text x="${x(t1-m*60)}" y="${H-2}" font-size="11.5" text-anchor="${m===10?'start':m?'middle':'end'}" fill="var(--mute)">${m?'−'+m+' min':'teraz'}</text>`;
+ser.forEach((q,i)=>{let d='',pen=0,pt=0;for(const r of hist){const v=r[q[0]];if(v==null||r[0]-pt>4)pen=0;if(v!=null){d+=(pen?'L':'M')+x(r[0]).toFixed(1)+' '+y(v).toFixed(1);pen=1}pt=r[0]}s+=`<path d="${d}" fill="none" stroke="var(--s${i+1})" stroke-width="2" stroke-linejoin="round"/>`});
+let r=hist[hist.length-1];
+if(hover&&hover.id===id&&hist.length){const t=t0+600*(hover.x-L)/(W-L-4);r=hist.reduce((a,b)=>Math.abs(b[0]-t)<Math.abs(a[0]-t)?b:a);s+=`<line x1="${x(r[0])}" x2="${x(r[0])}" y1="8" y2="${H-B}" stroke="var(--mute)"/>`}
+el.innerHTML=s+`<rect x="0" y="0" width="${W}" height="${H}" fill="transparent"/>`;
+put(key,ser.map(q=>`<span><i></i>${esc(q[1])} ${r?fmt(r[q[0]]):'–'}</span>`).join('')+(hover&&hover.id===id&&r?`<span>${new Date(r[0]*1000).toLocaleTimeString('pl')}</span>`:''))};
+const charts=()=>C.forEach(chart);
+C.forEach(c=>{$(c[0]).addEventListener('pointermove',e=>{hover={id:c[0],x:e.clientX-$(c[0]).getBoundingClientRect().left};chart(c)});$(c[0]).addEventListener('pointerleave',()=>{hover=null;chart(c)})});
+const log=(id,a,none)=>put(id,a.length?a.map(r=>`<div><span>${esc(r[0])}</span><span>${esc(r[1])}</span><span>${esc(r.slice(2).join(': '))}</span></div>`).join(''):`<p>${none}</p>`);
+const draw=q=>{
+const live=k=>q.now[k].d&&!q.now[k].err&&q.t-q.now[k].t<4,J=live('jetson')?q.now.jetson.d:null,R=live('rp4')?q.now.rp4.d:null;
+put('cj',dot(J?'ok':'bad','Jetson '+(J?'połączony':'niedostępny')));put('cr',dot(R?'ok':'bad','RP4 '+(R?'połączone':'niedostępne')));
+const pr=[];
+if(J){if(J.bat<10.5)pr.push('słaba bateria silników');if(J.bat_err||J.pwm_err)pr.push('brak odczytu sterownika silników');if(!J.eth)pr.push('kabel odłączony')}
+if(R){if(R.uv)pr.push('RP4: za niskie napięcie');if(R.ping==null)pr.push('brak łączności RP4–Jetson')}
+for(const d of [J,R])if(d)for(const[k,v]of Object.entries(d.usl))if(v!=='active')pr.push('nie działa '+k);
+const rxOk=J&&J.rx&&J.rx_wiek!=null&&J.rx_wiek<3,mv=J&&J.pwm>0;
+put('main',!J?dot('bad','Brak danych o silnikach'):pr.length?dot('bad',pr.join(', ')):mv?dot('warn','Silnik pracuje'):dot('ok','Spoczynek, silnik bez napięcia'));
+const cv=R&&R.wiek['/cmd_vel']<1.5?R.val['/cmd_vel']:null,od=R&&R.wiek['/odom_20hz']<2?R.val['/odom_20hz']:null;
+const F=[
+['Komenda ROS /cmd_vel',cv?f(cv[0])+' m/s':R?'brak':'–',cv?'obrót '+f(cv[1])+' rad/s':'nikt teraz nie steruje',cv&&cv[0]],
+['Odebrane przez Jetsona',rxOk?f(J.rx[1])+' m/s':J?'brak':'–',rxOk?'obrót '+f(J.rx[2])+' rad/s, pakiet '+J.rx[0]:'brak pakietów z RP4',rxOk&&J.rx[1]],
+['Przeliczone',rxOk?'gaz '+f(J.rx[4]):'–',rxOk?'skręt '+f(J.rx[3])+' (od −1 do 1)':'',rxOk&&J.rx[4]],
+['Sterownik silnika i serwa',J&&J.pwm!=null?f(100*J.pwm,0)+' % '+J.dir:'–',J?J.servo?'impuls serwa '+f(J.servo)+' ms':'serwo bez impulsu':'',mv],
+['Zmierzona prędkość',od!=null?f(od)+' m/s':'–',od!=null?'z kamery T265':'kamera T265 nie wysyła pozycji',od>.05]];
+put('flow',F.map(x=>`<li class="${x[3]?'on':''}"><small>${esc(x[0])}</small><b>${esc(x[1])}</b><small>${esc(x[2])}</small></li>`).join(''));
+if(R){const T=(k,n,e,x)=>{const h=R.wiek[k]<3?R.hz[k]:null;return[h==null?'':h<e*.6?'warn':'ok',n,h==null?'nie działa':f(h,1)+' Hz'+(x?', '+x:'')]},v=R.val,sc=k=>v[k]&&v[k].min!=null?'najbliżej '+f(v[k].min)+' m':'';
+const a=v['/amcl_pose'],lv=R.live,k=J&&J.kam||{};
+rows('top',[T('/scan','LiDAR /scan',7,sc('/scan')),T('/camera_scan','Dysparycja /camera_scan',7.5,sc('/camera_scan')),T('/odom_20hz','Odometria /odom_20hz',20),
+T('/cmd_vel','Komendy /cmd_vel',10),k.poza==null?['','Kamera T265, poza','nie działa']:[k.poza>150?'ok':'warn','Kamera T265, poza',k.poza+' Hz, pewność '+k.pewnosc+' z 3'],
+[a?'ok':'','Położenie AMCL',a?`x ${f(a[0])}  y ${f(a[1])}  ${f(a[2],0)}°, ±${f(a[3],0)} cm`:'nie działa'],
+[lv?lv.cte>.15?'warn':'ok':'','Jazda',lv?`okr. ${f(lv.lap)}, odchyłka ${f(100*lv.cte,0)} cm, przeszkód ${lv.n_obs}`:'nie trwa']])}
+else rows('top',[['bad','Brak połączenia z RP4',q.now.rp4.err||'']]);
+const pc=(o,n)=>o[n]!=null?f(o[n],0)+' % rdzenia':'nie działa';
+if(R){const t=n=>R.tmux.includes(n),P=R.proc;
+rows('rp4',[[R.cpu>85?'warn':'ok','Procesor',f(R.cpu,0)+' %, obciążenie '+f(R.load)],[R.t_cpu>75?'warn':'ok','Temperatura',f(R.t_cpu,0)+' °C'],[R.ram>85?'warn':'ok','Pamięć',f(R.ram,0)+' %'],
+[R.uv?'bad':'ok','Zasilanie',R.uv?'za niskie napięcie':'w normie'],[R.ping==null?'bad':'ok','Łącze z Jetsonem',R.ping==null?'brak':f(R.ping)+' ms'],[R.wifi<-70?'warn':'ok','Wi‑Fi',R.wifi==null?'–':R.wifi+' dBm'],
+...Object.entries(R.usl).map(([k,v])=>[v==='active'?'ok':'bad','Usługa '+k,v==='active'?'działa':v]),
+...[['most','t265_most.py'],['loc','amcl'],['nav','controller_server'],['cm','nav2_costmap_2d'],['podglad','podglad.py']].map(([s,p])=>[P[p]!=null?'ok':t(s)?'warn':'','Sesja '+s,pc(P,p)]),
+['ok','Ten panel',pc(P,'panel')],['ok','Włączone od',up(R.up)]])}
+else rows('rp4',[['bad','Brak połączenia',q.now.rp4.err||'']]);
+if(J)rows('jet',[[J.cpu>85?'warn':'ok','Procesor',f(J.cpu,0)+' %, obciążenie '+f(J.load)],['ok','Karta graficzna',f(J.gpu,0)+' %'],[J.t_cpu>75?'warn':'ok','Temperatura',f(J.t_cpu,0)+' °C'],[J.ram>85?'warn':'ok','Pamięć',f(J.ram,0)+' %'],
+[J.bat_err?'bad':J.bat<10.5?'bad':J.bat<11.1?'warn':'ok','Bateria silników',J.bat_err||f(J.bat)+' V'],
+[J.oc_temu!=null&&J.oc_temu<30?'warn':'ok','Alarmy zasilania',J.oc+(J.oc_temu!=null?', ostatni '+(J.oc_temu<60?J.oc_temu+' s':up(J.oc_temu))+' temu':'')],
+...Object.entries(J.usl).map(([k,v])=>[v==='active'?'ok':'bad','Usługa '+k,v==='active'?'działa':v]),
+[J.proc.t265_jetson!=null?'ok':'','Program kamery',pc(J.proc,'t265_jetson')],[J.usb==='gotowa'?'ok':J.usb.startsWith('nie')?'bad':'','Kamera T265 na USB',J.usb],
+[J.kam.skan?'ok':'','Dysparycja',J.kam.skan?f(J.kam.skan,1)+' Hz, '+J.kam.ms+' ms':'nie działa'],['ok','Ten panel',pc(J.proc,'panel')],['ok','Włączony od',up(J.up)]]);
+else rows('jet',[['bad','Brak połączenia',q.now.jetson.err||'']]);
+log('ev',q.ev,'Nic się jeszcze nie wydarzyło.');log('ros',R?[...R.ros].reverse():[],'Brak ostrzeżeń od uruchomienia panelu.');
+put('con',R&&R.jazda.length?esc(R.jazda.join('\n')):'Dziś nie było jeszcze jazdy.');
+hist=q.hist;charts()};
+const loop=async()=>{try{draw(await(await fetch('/dane')).json())}catch(e){put('main',dot('bad','Panel na laptopie nie odpowiada'));console.error(e)}setTimeout(loop,1000)};
+const ro=new ResizeObserver(charts);ro.observe($('c1'));loop();
+}
+</script>
+</body>
+</html>

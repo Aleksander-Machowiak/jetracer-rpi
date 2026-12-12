@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>JetRacer – architektura podejścia 2</title>
+<style>
+:root{color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#fff;color:#1c1c1c;font:16px/1.55 Arial,Helvetica,sans-serif}
+header,section{max-width:1120px;margin:0 auto;padding:24px 20px 8px}
+section[hidden]{display:none}
+h1{font-size:30px;line-height:1.2;margin:0 0 4px}h2{font-size:22px;line-height:1.25;margin:0 0 8px}h3{font-size:17px;margin:28px 0 8px}
+p{max-width:75ch;margin:0 0 12px}.by{color:#555;margin-bottom:18px}
+nav{display:flex;border-bottom:1px solid #8a8a86;overflow-x:auto}
+nav a{flex:none;padding:11px 16px;color:#1c1c1c;text-decoration:none;border-bottom:3px solid transparent}
+nav a:hover{background:#f1f1ef}nav a[aria-current]{font-weight:700;border-color:#1f5fa8}nav a:focus-visible{outline:2px solid #1f5fa8;outline-offset:-2px}
+figure{margin:16px 0;overflow-x:auto}figure svg{display:block;width:100%;min-width:760px;height:auto}
+figcaption{font-size:14.5px;margin-top:10px}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;min-width:640px;font-size:15px;border-block:1.5px solid #1c1c1c}
+th,td{text-align:left;vertical-align:top;padding:8px 14px 8px 0;border-bottom:1px solid #d9d9d6}th{border-bottom:1px solid #1c1c1c}
+.cmp td:first-child{font-weight:700;width:18%}ul{margin:0 0 12px;padding-left:22px;max-width:75ch}
+@media print{nav{display:none}section,section[hidden]{display:block;break-inside:avoid}}
+</style>
+</head>
+<body>
+<header>
+<h1>Architektura systemu multimodalnego (podejście 2)</h1>
+<p class="by">Marcel Niemiec, Norbert Mielcarek, Aleksander Machowiak. Stan na 12.12.2026.</p>
+<nav aria-label="Części"><a href="#poczatkowy">Stan początkowy</a><a href="#wstepny">Projekt wstępny</a><a href="#zrealizowana">Wersja zrealizowana</a><a href="#porownanie">Porównanie</a><a href="#wyniki">Wyniki i dalsze prace</a><a href="#polaczenia">Połączenia</a></nav>
+</header>
+<section id="s-poczatkowy"><h2>Stan początkowy</h2>
+<p>Na Raspberry Pi 4 działały sterowniki LiDAR-u i kamery T265 oraz model pojazdu. Mapę, ścieżkę po owalu i planowanie sprawdzono w RViz. Raspberry Pi 4 nie było połączone z Jetsonem, więc pojazd nie mógł jeździć pod kontrolą ROS 2.</p>
+<figure><svg xmlns="http://www.w3.org/2000/svg" viewBox="-10 0 1070 668" width="1070" height="668" role="img" aria-label="Architektura w stanie początkowym: czujniki na Raspberry Pi 4, planowanie sprawdzone w RViz, brak połączenia z Jetsonem" font-family="Arial, Helvetica, sans-serif" fill="#1c1c1c">
+<defs><marker id="r1-s" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0.8L10 5L0 9.2z" fill="#1c1c1c"/></marker></defs>
+<rect x="-10" width="1070" height="668" fill="#fff"/>
+<rect x="-9.25" y="8" width="1068.5" height="442" fill="#f7f7f5" stroke="#8a8a86" stroke-width="1.2"/>
+<text x="5" y="32" font-size="15" font-style="italic">Raspberry Pi 4, ROS 2 Jazzy</text>
+<rect x="-9.25" y="494" width="1068.5" height="120" fill="#f7f7f5" stroke="#8a8a86" stroke-width="1.2"/>
+<text x="5" y="518" font-size="15" font-style="italic">Jetson Nano, Python 3.6</text>
+<path d="M195.0 88 L255.0 88" fill="none" stroke="#1c1c1c" stroke-width="1.6" marker-end="url(#r1-s)"/>
+<path d="M350 117.0 L350 164.0" fill="none" stroke="#1c1c1c" stroke-width="1.6" marker-end="url(#r1-s)"/>
+<path d="M195.0 193 L255.0 193" fill="none" stroke="#1c1c1c" stroke-width="1.6" marker-end="url(#r1-s)"/>
+<path d="M445.0 193 L545.0 193" fill="none" stroke="#1c1c1c" stroke-width="1.6" marker-end="url(#r1-s)"/>
+<path d="M855.0 88 L795 88 L795 179 L735.0 179" fill="none" stroke="#1c1c1c" stroke-width="1.6" marker-end="url(#r1-s)"/>
+<path d="M195.0 403 L255.0 403" fill="none" stroke="#1c1c1c" stroke-width="1.6" marker-end="url(#r1-s)"/>
+<path d="M350 374.0 L350 222.0" fill="none" stroke="#1c1c1c" stroke-width="1.6" marker-end="url(#r1-s)"/>
+<path d="M855.0 568 L735.0 568" fill="none" stroke="#1c1c1c" stroke-width="1.6" marker-end="url(#r1-s)"/>
+<rect x="5.0" y="59.0" width="190" height="58" rx="0" fill="#e4e4e2" stroke="#1c1c1c" stroke-width="1.4"/><text x="100" y="84" font-size="16.5" font-weight="700" text-anchor="middle">RPLIDAR A1M8</text><text x="100" y="104" font-size="14" text-anchor="middle">skaner laserowy</text>
+<rect x="255.0" y="59.0" width="190" height="58" rx="5" fill="#ffffff" stroke="#1c1c1c" stroke-width="1.4"/><text x="350" y="84" font-size="16.5" font-weight="700" text-anchor="middle">sllidar_ros2</text><text x="350" y="104" font-size="14" text-anchor="middle">sterownik skanera</text>
+<rect x="5.0" y="164.0" width="190" height="58" rx="5" fill="#ffffff" stroke="#1c1c1c" stroke-width="1.4"/><text x="100" y="189" font-size="16.5" font-weight="700" text-anchor="middle">robot_state_publisher</text><text x="100" y="209" font-size="14" text-anchor="middle">model URDF pojazdu</text>
+<rect x="255.0" y="164.0" width="190" height="58" rx="5" fill="#ffffff" stroke="#1c1c1c" stroke-width="1.4" stroke-dasharray="6 4"/><text x="350" y="189" font-size="16.5" font-weight="700" text-anchor="middle">SLAM Toolbox</text><text x="350" y="209" font-size="14" text-anchor="middle">mapa i położenie</text>
+<rect x="545.0" y="164.0" width="190" height="58" rx="5" fill="#ffffff" stroke="#1c1c1c" stroke-width="1.4" stroke-dasharray="6 4"/><text x="640" y="189" font-size="16.5" font-weight="700" text-anchor="middle">Nav2: Smac Hybrid-A*</text><text x="640" y="209" font-size="14" text-anchor="middle">planowanie, wygładzanie</text>
+<rect x="855.0" y="59.0" width="190" height="58" rx="5" fill="#ffffff" stroke="#1c1c1c" stroke-width="1.4" stroke-dasharray="6 4"/><text x="950" y="84" font-size="16.5" font-weight="700" text-anchor="middle">oval_reference_path</text><text x="950" y="104" font-size="14" text-anchor="middle">ścieżka wzorcowa</text>
+<rect x="5.0" y="374.0" width="190" height="58" rx="0" fill="#e4e4e2" stroke="#1c1c1c" stroke-width="1.4"/><text x="100" y="399" font-size="16.5" font-weight="700" text-anchor="middle">RealSense T265</text><text x="100" y="419" font-size="14" text-anchor="middle">kamera śledząca</text>
+<rect x="255.0" y="374.0" width="190" height="58" rx="5" fill="#ffffff" stroke="#1c1c1c" stroke-width="1.4"/><text x="350" y="399" font-size="16.5" font-weight="700" text-anchor="middle">realsense2_camera</text><text x="350" y="419" font-size="14" text-anchor="middle">sterownik kamery</text>
+<rect x="255.0" y="539.0" width="190" height="58" rx="5" fill="#ffffff" stroke="#1c1c1c" stroke-width="1.4" stroke-dasharray="6 4"/><text x="350" y="564" font-size="16.5" font-weight="700" text-anchor="middle">skan z obrazu T265</text><text x="350" y="584" font-size="14" text-anchor="middle">program bez ROS</text>
+<rect x="855.0" y="539.0" width="190" height="58" rx="5" fill="#ffffff" stroke="#1c1c1c" stroke-width="1.4"/><text x="950" y="564" font-size="16.5" font-weight="700" text-anchor="middle">NvidiaRacecar</text><text x="950" y="584" font-size="14" text-anchor="middle">sterowanie podejścia 1</text>
+<rect x="545.0" y="539.0" width="190" height="58" rx="0" fill="#e4e4e2" stroke="#1c1c1c" stroke-width="1.4"/><text x="640" y="564" font-size="16.5" font-weight="700" text-anchor="middle">2 × PCA9685</text><text x="640" y="584" font-size="14" text-anchor="middle">serwo skrętu, silnik DC</text>
+<text x="225" y="80" font-size="14" text-anchor="middle">USB</text>
+<text x="358" y="145" font-size="14" text-anchor="start">/scan</text>
+<text x="225" y="185" font-size="14" text-anchor="middle">/tf</text>
+<text x="495" y="185" font-size="14" text-anchor="middle">/map</text>
+<text x="803" y="148" font-size="14" text-anchor="start">/track_path</text>
+<text x="225" y="395" font-size="14" text-anchor="middle">USB</text>
+<text x="358" y="302" font-size="14" text-anchor="start">odometria: /camera/pose/sample, /tf</text>
+<text x="795" y="560" font-size="14" text-anchor="middle">I²C</text>
+<text x="640" y="477" font-size="14" text-anchor="middle">brak połączenia z Raspberry Pi 4</text>
+<rect x="-8" y="634" width="30" height="18" fill="#e4e4e2" stroke="#1c1c1c" stroke-width="1.4"/><text x="30" y="648" font-size="14" text-anchor="start">sprzęt</text>
+<rect x="98.6" y="634" width="30" height="18" fill="#ffffff" stroke="#1c1c1c" stroke-width="1.4"/><text x="136.6" y="648" font-size="14" text-anchor="start">uruchomione na pojeździe</text>
+<rect x="333.0" y="634" width="30" height="18" fill="#ffffff" stroke="#1c1c1c" stroke-width="1.4" stroke-dasharray="5 3"/><text x="371.0" y="648" font-size="14" text-anchor="start">sprawdzone tylko w RViz lub osobno</text>
+</svg>
+<figcaption>Rys. 1. Architektura w stanie początkowym</figcaption></figure></section>
+<section id="s-wstepny"><h2>Projekt wstępny</h2>
+<p>Plan zakładał jeden własny węzeł, który prowadzi pojazd po skalibrowanym owalu na podstawie pozycji z T265 i odsuwa trasę od przeszkód widzianych przez LiDAR. Dysparycja i kontroler z Nav2 miały dojść później.</p>
+<figure><svg xmlns="http://www.w3.org/2000/svg" viewBox="-10 0 1070 668" width="1070" height="668" role="img" aria-label="Projekt wstępny: węzeł track_follower prowadzi pojazd po owalu według pozycji z T265 i omija przeszkody z LiDAR-u" font-family="Arial, Helvetica, sans-serif" fill="#1c1c1c">
+<defs><marker id="r2-s" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0.8L10 5L0 9.2z" fill="#1c1c1c"/></marker></defs>
+<rect x="-10" width="1070" height="668" fill="#fff"/>
+<rect x="-9.25" y="8" width="1068.5" height="442" fill="#f7f7f5" stroke="#8a8a86" stroke-width="1.2"/>
+<text x="5" y="32" font-size="15" font-style="italic">Raspberry Pi 4, ROS 2 Jazzy</text>
+<rect x="-9.25" y="494" width="1068.5" height="120" fill="#f7f7f5" stroke="#8a8a86" stroke-width="1.2"/>
+<text x="5" y="518" font-size="15" font-style="italic">Jetson Nano, Python 3.6</text>
+<path d="M195.0 88 L255.0 88" fill="none" stroke="#1c1c1c" stroke-width="1.6" marker-end="url(#r2-s)"/>
+<path d="M445.0 88 L545.0 88" fill="none" stroke="#1c1c1c" stroke-width="1.6" marker-end="url(#r2-s)"/>
+<path d="M465 88 L465 179 L545.0 179" fill="none" stroke="#1c1c1c" stroke-width="1.6" marker-end="url(#r2-s)"/>
+<path d="M195.0 201 L545.0 201" fill="none" stroke="#1c1c1c" stroke-width="1.6" marker-end="url(#r2-s)"/>
+<path d="M640 117.0 L640 164.0" fill="none" stroke="#1c1c1c" stroke-width="1.6" marker-end="url(#r2-s)"/>
+<path d="M195.0 403 L255.0 403" fill="none" stroke="#1c1c1c" stroke-width="1.6" marker-end="url(#r2-s)"/>
+<path d="M350 374.0 L350 327.0" fill="none" stroke="#1c1c1c" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#r2-s)"/>
+<path d="M445.0 298 L600 298 L600 222.0" fill="none" stroke="#1c1c1c" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#r2-s)"/>
+<path d="M445.0 403 L670 403 L670 222.0" fill="none" stroke="#1c1c1c" stroke-width="1.6" marker-end="url(#r2-s)"/>
+<path d="M950 222.0 L950 269.0" fill="none" stroke="#1c1c1c" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#r2-s)"/>
+<path d="M735.0 193 L795 193 L795 298 L855.0 298" fill="none" stroke="#1c1c1c" stroke-width="1.6" marker-end="url(#r2-s)"/>
+<path d="M950 327.0 L950 539.0" fill="none" stroke="#1c1c1c" stroke-width="1.6" marker-end="url(#r2-s)"/>
+<path d="M855.0 568 L735.0 568" fill="none" stroke="#1c1c1c" stroke-width="1.6" marker-end="url(#r2-s)"/>
+<rect x="5.0" y="59.0" width="190" height="58" rx="0" fill="#e4e4e2" stroke="#1c1c1c" stroke-width="1.4"/><text x="100" y="84" font-size="16.5" font-weight="700" text-anchor="middle">RPLIDAR A1M8</text><text x="100" y="104" font-size="14" text-anchor="middle">skaner laserowy</text>
+<rect x="255.0" y="59.0" width="190" height="58" rx="5" fill="#ffffff" stroke="#1c1c1c" stroke-width="1.4"/><text x="350" y="84" font-size="16.5" font-weight="700" text-anchor="middle">sllidar_ros2</text><text x="350" y="104" font-size="14" text-anchor="middle">sterownik skanera</text>
+<rect x="5.0" y="164.0" width="190" height="58" rx="5" fill="#ffffff" stroke="#1c1c1c" stroke-width="1.4"/><text x="100" y="189" font-size="16.5" font-weight="700" text-anchor="middle">robot_state_publisher</text><text x="100" y="209" font-size="14" text-anchor="middle">model URDF pojazdu</text>
+<rect x="545.0" y="59.0" width="190" height="58" rx="5" fill="#d6e6f7" stroke="#1c1c1c" stroke-width="2.4"/><text x="640" y="84" font-size="16.5" font-weight="700" text-anchor="middle">kalibracja owalu</text><text x="640" y="104" font-size="14" text-anchor="middle">położenie toru w pokoju</text>
+<rect x="545.0" y="164.0" width="190" height="58" rx="5" fill="#d6e6f7" stroke="#1c1c1c" stroke-width="2.4"/><text x="640" y="189" font-size="16.5" font-weight="700" text-anchor="middle">track_follower</text><text x="640" y="209" font-size="14" text-anchor="middle">Pure Pursuit, omijanie</text>
+<rect x="855.0" y="164.0" width="190" height="58" rx="5" fill="#ffffff" stroke="#1c1c1c" stroke-width="1.4" stroke-dasharray="6 4"/><text x="950" y="189" font-size="16.5" font-weight="700" text-anchor="middle">Nav2: RPP lub MPPI</text><text x="950" y="209" font-size="14" text-anchor="middle">zamiast Pure Pursuit</text>
+<rect x="5.0" y="374.0" width="190" height="58" rx="0" fill="#e4e4e2" stroke="#1c1c1c" stroke-width="1.4"/><text x="100" y="399" font-size="16.5" font-weight="700" text-anchor="middle">RealSense T265</text><text x="100" y="419" font-size="14" text-anchor="middle">kamera śledząca</text>
+<rect x="255.0" y="374.0" width="190" height="58" rx="5" fill="#ffffff" stroke="#1c1c1c" stroke-width="1.4"/><text x="350" y="399" font-size="16.5" font-weight="700" text-anchor="middle">realsense2_camera</text><text x="350" y="419" font-size="14" text-anchor="middle">sterownik kamery</text>
+<rect x="255.0" y="269.0" width="190" height="58" rx="5" fill="#ffffff" stroke="#1c1c1c" stroke-width="1.4" stroke-dasharray="6 4"/><text x="350" y="294" font-size="16.5" font-weight="700" text-anchor="middle">dysparycja SGBM</text><text x="350" y="314" font-size="14" text-anchor="middle">skan z obrazu stereo</text>
+<rect x="855.0" y="269.0" width="190" height="58" rx="5" fill="#d6e6f7" stroke="#1c1c1c" stroke-width="2.4"/><text x="950" y="294" font-size="16.5" font-weight="700" text-anchor="middle">cmd_vel_udp</text><text x="950" y="314" font-size="14" text-anchor="middle">wysyłanie komend, 20 Hz</text>
+<rect x="855.0" y="539.0" width="190" height="58" rx="5" fill="#d6e6f7" stroke="#1c1c1c" stroke-width="2.4"/><text x="950" y="564" font-size="16.5" font-weight="700" text-anchor="middle">cmd_receiver</text><text x="950" y="584" font-size="14" text-anchor="middle">skręt, gaz, watchdog</text>
+<rect x="545.0" y="539.0" width="190" height="58" rx="0" fill="#e4e4e2" stroke="#1c1c1c" stroke-width="1.4"/><text x="640" y="564" font-size="16.5" font-weight="700" text-anchor="middle">2 × PCA9685</text><text x="640" y="584" font-size="14" text-anchor="middle">serwo skrętu, silnik DC</text>
+<text x="225" y="80" font-size="14" text-anchor="middle">USB</text>
+<text x="505" y="80" font-size="14" text-anchor="middle">/scan</text>
+<text x="473" y="145" font-size="14" text-anchor="start">/scan</text>
+<text x="225" y="193" font-size="14" text-anchor="middle">/tf</text>
+<text x="648" y="145" font-size="14" text-anchor="start">owal</text>
+<text x="225" y="395" font-size="14" text-anchor="middle">USB</text>
+<text x="358" y="355" font-size="14" text-anchor="start">obrazy</text>
+<text x="455" y="290" font-size="14" text-anchor="start">/camera_scan</text>
+<text x="455" y="395" font-size="14" text-anchor="start">/camera/pose/sample</text>
+<text x="787" y="275" font-size="14" text-anchor="end">/cmd_vel</text>
+<text x="942" y="477" font-size="14" text-anchor="end">UDP 5005: v, ω</text>
+<text x="795" y="560" font-size="14" text-anchor="middle">I²C</text>
+<rect x="-8" y="634" width="30" height="18" fill="#e4e4e2" stroke="#1c1c1c" stroke-width="1.4"/><text x="30" y="648" font-size="14" text-anchor="start">sprzęt</text>
+<rect x="98.6" y="634" width="30" height="18" fill="#ffffff" stroke="#1c1c1c" stroke-width="1.4"/><text x="136.6" y="648" font-size="14" text-anchor="start">element istniejący wcześniej</text>
+<rect x="361.4" y="634" width="30" height="18" fill="#d6e6f7" stroke="#1c1c1c" stroke-width="2.4"/><text x="399.4" y="648" font-size="14" text-anchor="start">element dodany po stanie początkowym</text>
+<rect x="681.0" y="634" width="30" height="18" fill="#ffffff" stroke="#1c1c1c" stroke-width="1.4" stroke-dasharray="5 3"/><text x="719.0" y="648" font-size="14" text-anchor="start">planowane na później</text>
+</svg>
+<figcaption>Rys. 2. Architektura w projekcie wstępnym</figcaption></figure></section>
+<section id="s-zrealizowana"><h2>Wersja zrealizowana</h2>
+<p>Kamera T265 jest podłączona do Jetsona, który wyznacza skan z dysparycji i razem z pozycją wysyła go do Raspberry Pi 4. Tam AMCL wyznacza położenie na mapie, a program jazdy łączy przeszkody z LiDAR-u i kamery, zmienia trasę i przekazuje ją kontrolerowi Nav2.</p>
+<figure><svg xmlns="http://www.w3.org/2000/svg" viewBox="-10 0 1070 668" width="1070" height="668" role="img" aria-label="Wersja zrealizowana: T265 na Jetsonie wysyła pozycję i skan do Raspberry Pi 4, AMCL wyznacza położenie, owal_jazda omija przeszkody, Nav2 RPP steruje pojazdem" font-family="Arial, Helvetica, sans-serif" fill="#1c1c1c">
+<defs><marker id="r3-s" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0.8L10 5L0 9.2z" fill="#1c1c1c"/></marker></defs>
+<rect x="-10" width="1070" height="668" fill="#fff"/>
+<rect x="-9.25" y="8" width="1068.5" height="442" fill="#f7f7f5" stroke="#8a8a86" stroke-width="1.2"/>
+<text x="5" y="32" font-size="15" font-style="italic">Raspberry Pi 4, ROS 2 Jazzy</text>
+<rect x="-9.25" y="494" width="1068.5" height="120" fill="#f7f7f5" stroke="#8a8a86" stroke-width="1.2"/>
+<text x="5" y="518" font-size="15" font-style="italic">Jetson Nano, Python 3.6</text>
+<path d="M195.0 88 L255.0 88" fill="none" stroke="#1c1c1c" stroke-width="1.6" marker-end="url(#r3-s)"/>
+<path d="M445.0 78 L545.0 78" fill="none" stroke="#1c1c1c" stroke-width="1.6" marker-end="url(#r3-s)"/>
+<path d="M350 117.0 L350 164.0" fill="none" stroke="#1c1c1c" stroke-width="1.6" marker-end="url(#r3-s)"/>
+<path d="M195.0 193 L255.0 193" fill="none" stroke="#1c1c1c" stroke-width="1.6" marker-end="url(#r3-s)"/>
+<path d="M445.0 193 L545.0 193" fill="none" stroke="#1c1c1c" stroke-width="1.6" marker-end="url(#r3-s)"/>
+<path d="M350 269.0 L350 222.0" fill="none" stroke="#1c1c1c" stroke-width="1.6" marker-end="url(#r3-s)"/>
+<path d="M350 374.0 L350 327.0" fill="none" stroke="#1c1c1c" stroke-width="1.6" marker-end="url(#r3-s)"/>
+<path d="M445.0 403 L465 403 L465 102 L545.0 102" fill="none" stroke="#1c1c1c" stroke-width="1.6" marker-end="url(#r3-s)"/>
+<path d="M445.0 298 L855.0 298" fill="none" stroke="#1c1c1c" stroke-width="1.6" marker-end="url(#r3-s)"/>
+<path d="M640 117.0 L640 164.0" fill="none" stroke="#1c1c1c" stroke-width="1.6" marker-end="url(#r3-s)"/>
+<path d="M855.0 88 L795 88 L795 179 L735.0 179" fill="none" stroke="#1c1c1c" stroke-width="1.6" marker-end="url(#r3-s)"/>
+<path d="M735.0 201 L855.0 201" fill="none" stroke="#1c1c1c" stroke-width="1.6" marker-end="url(#r3-s)"/>
+<path d="M950 222.0 L950 269.0" fill="none" stroke="#1c1c1c" stroke-width="1.6" marker-end="url(#r3-s)"/>
+<path d="M195.0 568 L255.0 568" fill="none" stroke="#1c1c1c" stroke-width="1.6" marker-end="url(#r3-s)"/>
+<path d="M350 539.0 L350 432.0" fill="none" stroke="#1c1c1c" stroke-width="1.6" marker-end="url(#r3-s)"/>
+<path d="M950 327.0 L950 539.0" fill="none" stroke="#1c1c1c" stroke-width="1.6" marker-end="url(#r3-s)"/>
+<path d="M855.0 568 L735.0 568" fill="none" stroke="#1c1c1c" stroke-width="1.6" marker-end="url(#r3-s)"/>
+<rect x="5.0" y="59.0" width="190" height="58" rx="0" fill="#e4e4e2" stroke="#1c1c1c" stroke-width="1.4"/><text x="100" y="84" font-size="16.5" font-weight="700" text-anchor="middle">RPLIDAR A1M8</text><text x="100" y="104" font-size="14" text-anchor="middle">skaner laserowy</text>
+<rect x="255.0" y="59.0" width="190" height="58" rx="5" fill="#ffffff" stroke="#1c1c1c" stroke-width="1.4"/><text x="350" y="84" font-size="16.5" font-weight="700" text-anchor="middle">sllidar_ros2</text><text x="350" y="104" font-size="14" text-anchor="middle">sterownik skanera</text>
+<rect x="5.0" y="164.0" width="190" height="58" rx="5" fill="#ffffff" stroke="#1c1c1c" stroke-width="1.4"/><text x="100" y="189" font-size="16.5" font-weight="700" text-anchor="middle">robot_state_publisher</text><text x="100" y="209" font-size="14" text-anchor="middle">model URDF pojazdu</text>
+<rect x="255.0" y="164.0" width="190" height="58" rx="5" fill="#d6e6f7" stroke="#1c1c1c" stroke-width="2.4"/><text x="350" y="189" font-size="16.5" font-weight="700" text-anchor="middle">AMCL</text><text x="350" y="209" font-size="14" text-anchor="middle">położenie na mapie</text>
+<rect x="255.0" y="269.0" width="190" height="58" rx="5" fill="#d6e6f7" stroke="#1c1c1c" stroke-width="2.4"/><text x="350" y="294" font-size="16.5" font-weight="700" text-anchor="middle">pose_to_tf</text><text x="350" y="314" font-size="14" text-anchor="middle">odometria z kamery</text>
+<rect x="255.0" y="374.0" width="190" height="58" rx="5" fill="#d6e6f7" stroke="#1c1c1c" stroke-width="2.4"/><text x="350" y="399" font-size="16.5" font-weight="700" text-anchor="middle">t265_most</text><text x="350" y="419" font-size="14" text-anchor="middle">odbiór danych z Jetsona</text>
+<rect x="545.0" y="59.0" width="190" height="58" rx="5" fill="#d6e6f7" stroke="#1c1c1c" stroke-width="2.4"/><text x="640" y="84" font-size="16.5" font-weight="700" text-anchor="middle">przeszkody</text><text x="640" y="104" font-size="14" text-anchor="middle">fuzja LiDAR + kamera</text>
+<rect x="545.0" y="164.0" width="190" height="58" rx="5" fill="#d6e6f7" stroke="#1c1c1c" stroke-width="2.4"/><text x="640" y="189" font-size="16.5" font-weight="700" text-anchor="middle">owal_jazda</text><text x="640" y="209" font-size="14" text-anchor="middle">trasa, objazd, STOP</text>
+<rect x="855.0" y="59.0" width="190" height="58" rx="5" fill="#d6e6f7" stroke="#1c1c1c" stroke-width="2.4"/><text x="950" y="84" font-size="16.5" font-weight="700" text-anchor="middle">owal.json</text><text x="950" y="104" font-size="14" text-anchor="middle">skalibrowany tor</text>
+<rect x="855.0" y="164.0" width="190" height="58" rx="5" fill="#d6e6f7" stroke="#1c1c1c" stroke-width="2.4"/><text x="950" y="189" font-size="16.5" font-weight="700" text-anchor="middle">controller_server</text><text x="950" y="209" font-size="14" text-anchor="middle">Nav2 RPP, 0,30 m/s</text>
+<rect x="5.0" y="539.0" width="190" height="58" rx="0" fill="#e4e4e2" stroke="#1c1c1c" stroke-width="1.4"/><text x="100" y="564" font-size="16.5" font-weight="700" text-anchor="middle">RealSense T265</text><text x="100" y="584" font-size="14" text-anchor="middle">kamera śledząca</text>
+<rect x="255.0" y="539.0" width="190" height="58" rx="5" fill="#d6e6f7" stroke="#1c1c1c" stroke-width="2.4"/><text x="350" y="564" font-size="16.5" font-weight="700" text-anchor="middle">t265_jetson</text><text x="350" y="584" font-size="14" text-anchor="middle">pozycja, dysparycja</text>
+<rect x="855.0" y="269.0" width="190" height="58" rx="5" fill="#d6e6f7" stroke="#1c1c1c" stroke-width="2.4"/><text x="950" y="294" font-size="16.5" font-weight="700" text-anchor="middle">cmd_vel_udp</text><text x="950" y="314" font-size="14" text-anchor="middle">wysyłanie komend, 20 Hz</text>
+<rect x="855.0" y="539.0" width="190" height="58" rx="5" fill="#d6e6f7" stroke="#1c1c1c" stroke-width="2.4"/><text x="950" y="564" font-size="16.5" font-weight="700" text-anchor="middle">cmd_receiver</text><text x="950" y="584" font-size="14" text-anchor="middle">skręt, gaz, watchdog</text>
+<rect x="545.0" y="539.0" width="190" height="58" rx="0" fill="#e4e4e2" stroke="#1c1c1c" stroke-width="1.4"/><text x="640" y="564" font-size="16.5" font-weight="700" text-anchor="middle">2 × PCA9685</text><text x="640" y="584" font-size="14" text-anchor="middle">serwo skrętu, silnik DC</text>
+<text x="225" y="80" font-size="14" text-anchor="middle">USB</text>
+<text x="495" y="70" font-size="14" text-anchor="middle">/scan</text>
+<text x="358" y="145" font-size="14" text-anchor="start">/scan</text>
+<text x="225" y="185" font-size="14" text-anchor="middle">/tf</text>
+<text x="505" y="185" font-size="14" text-anchor="middle">/tf</text>
+<text x="342" y="250" font-size="14" text-anchor="end">/tf</text>
+<text x="342" y="355" font-size="14" text-anchor="end">/camera/pose/sample</text>
+<text x="473" y="385" font-size="14" text-anchor="start">/camera_scan</text>
+<text x="560" y="290" font-size="14" text-anchor="start">/odom_20hz: prędkość zmierzona</text>
+<text x="648" y="145" font-size="14" text-anchor="start">wykryte przeszkody</text>
+<text x="803" y="148" font-size="14" text-anchor="start">trasa</text>
+<text x="795" y="218" font-size="14" text-anchor="middle">FollowPath</text>
+<text x="958" y="250" font-size="14" text-anchor="start">/cmd_vel</text>
+<text x="225" y="560" font-size="14" text-anchor="middle">USB</text>
+<text x="358" y="477" font-size="14" text-anchor="start">UDP 5006: pozycja, 5007: skan</text>
+<text x="942" y="477" font-size="14" text-anchor="end">UDP 5005: v, ω</text>
+<text x="795" y="560" font-size="14" text-anchor="middle">I²C</text>
+<rect x="-8" y="634" width="30" height="18" fill="#e4e4e2" stroke="#1c1c1c" stroke-width="1.4"/><text x="30" y="648" font-size="14" text-anchor="start">sprzęt</text>
+<rect x="98.6" y="634" width="30" height="18" fill="#ffffff" stroke="#1c1c1c" stroke-width="1.4"/><text x="136.6" y="648" font-size="14" text-anchor="start">element istniejący wcześniej</text>
+<rect x="361.4" y="634" width="30" height="18" fill="#d6e6f7" stroke="#1c1c1c" stroke-width="2.4"/><text x="399.4" y="648" font-size="14" text-anchor="start">element dodany po stanie początkowym</text>
+</svg>
+<figcaption>Rys. 3. Architektura wersji zrealizowanej</figcaption></figure>
+<p>Pominięto programy podglądu. Węzeł controller_server korzysta też z /tf i /odom_20hz.</p></section>
+<section id="s-porownanie"><h2>Porównanie wersji</h2><div class="scroll"><table class="cmp"><thead><tr><th scope="col">Funkcja</th><th scope="col">Stan początkowy</th><th scope="col">Projekt wstępny</th><th scope="col">Wersja zrealizowana</th></tr></thead><tbody><tr><td>Położenie pojazdu</td><td>T265 na Raspberry Pi 4, SLAM Toolbox</td><td>T265 na Raspberry Pi 4</td><td>AMCL na mapie pokoju, odometria z T265 na Jetsonie</td></tr><tr><td>Model toru</td><td>ścieżka wzorcowa, prosta 0,981 m</td><td>kalibracja według obiektów na linii</td><td>kalibracja według 8 butelek i jazdy próbnej: R = 0,69 m, prosta 0,875 m</td></tr><tr><td>Śledzenie trasy</td><td>planowanie w Nav2, tylko RViz</td><td>własny Pure Pursuit</td><td>Nav2 Regulated Pure Pursuit, 0,30 m/s</td></tr><tr><td>Omijanie przeszkód</td><td>korytarz wokół toru, tylko RViz</td><td>przesunięcie trasy, LiDAR</td><td>przesunięcie trasy lub zatrzymanie, LiDAR i kamera</td></tr><tr><td>Dysparycja z T265</td><td>osobny program, bez ROS</td><td>później, na Raspberry Pi 4</td><td>na Jetsonie, algorytm SGBM, ok. 8 Hz</td></tr><tr><td>Fuzja czujników</td><td>brak</td><td>później</td><td>łączenie punktów LiDAR-u i kamery przy wykrywaniu przeszkód</td></tr><tr><td>Komunikacja RP4–Jetson</td><td>brak</td><td>UDP, komendy 20 Hz</td><td>UDP w obie strony: komendy 20 Hz, pozycja 200 Hz, skan ok. 8 Hz</td></tr><tr><td>Sterowanie napędem</td><td>kalibracja skrętu</td><td>limit gazu 0,25</td><td>gaz 0,28–0,50, najmniejszy promień 0,32 m</td></tr><tr><td>Zabezpieczenia</td><td>nie dotyczy</td><td>zatrzymanie po 0,3 s bez komend</td><td>zatrzymanie po 0,3 s bez komend lub przy odchyłce ponad 30 cm, kontrola położenia startowego</td></tr></tbody></table></div>
+<h3>Dlaczego projekt się zmienił</h3><ul>
+<li>Sama odometria z T265 nie wystarczała: skala odległości różniła się o ok. 10%. Położenie poprawia teraz AMCL na podstawie LiDAR-u.</li>
+<li>LiDAR jest ok. 10,7 cm nad podłogą i nie widzi niższych przeszkód. Wykrywa je kamera.</li>
+<li>Przed przeniesieniem kamery obciążenie (load average) Raspberry Pi 4 wynosiło 2,5–2,9 przy 4 rdzeniach, a Jetsona 0,24. Dlatego dysparycję liczy Jetson.</li></ul></section>
+<section id="s-wyniki"><h2>Wyniki przejazdów</h2><div class="scroll"><table class=""><thead><tr><th scope="col">Przejazd 12.12.2026</th><th scope="col">Czasy okrążeń [s]</th><th scope="col">Średnia odchyłka [cm]</th><th scope="col">Największa odchyłka [cm]</th></tr></thead><tbody><tr><td>Bez przeszkód, 3 okrążenia</td><td>18,1 / 17,2 / 16,9</td><td>1,3 / 1,6 / 1,2</td><td>7,9</td></tr><tr><td>Z przeszkodami, 3 okrążenia</td><td>16,4 / 15,8 / 16,5</td><td>8,3 / 9,6 / 6,8</td><td>24,1</td></tr><tr><td>Bez przeszkód, T265 na Jetsonie, 1 okrążenie</td><td>20,0</td><td>2,5</td><td>8,0</td></tr><tr><td>Przeszkoda o wysokości 7 cm, LiDAR i kamera, 1 okrążenie</td><td>22,6</td><td>2,7</td><td>9,6</td></tr></tbody></table></div>
+<h3>Ograniczenia tych wyników</h3><ul>
+<li>To pojedyncze przejazdy próbne, a nie seria pomiarowa.</li>
+<li>Odchyłkę liczono z położenia AMCL, czyli z tej samej lokalizacji, która prowadzi pojazd. Do badań potrzebny jest niezależny pomiar, na przykład z nagrania z góry.</li>
+<li>W przejazdach z przeszkodami odchyłka obejmuje zamierzony objazd.</li>
+<li>W pierwszych dwóch przejazdach T265 była jeszcze podłączona do Raspberry Pi 4. Po zakończeniu testów bateria silników miała 9,68 V (pełna ma 12,6 V), więc ostatnie przejazdy mogły być przez to wolniejsze.</li>
+<li>W dwóch późniejszych testach ciągłych z przeszkodami przejazd przerwano: raz zadziałało zabezpieczenie odchyłki, raz zatrzymał go operator. Poprawki po tych testach nie były jeszcze sprawdzone w jeździe.</li></ul>
+<h3>Dalsze prace</h3><ul>
+<li>Test ciągły z przeszkodami po ostatnich poprawkach.</li>
+<li>Automatyczne uruchamianie wszystkich programów po włączeniu pojazdu.</li>
+<li>Badania obu podejść w tych samych scenariuszach: kolizje, czas okrążenia, odchyłka, opóźnienia i obciążenie.</li></ul></section>
+<section id="s-polaczenia"><h2>Połączenia między programami</h2>
+<p>Raspberry Pi 4 i Jetson łączy kabel Ethernet. Jetson nie korzysta z ROS 2, dlatego dane przesyłane są pakietami UDP.</p><div class="scroll"><table class=""><thead><tr><th scope="col">Połączenie</th><th scope="col">Parametry</th><th scope="col">Nadawca</th><th scope="col">Odbiorca</th></tr></thead><tbody><tr><td>Komendy ruchu</td><td>UDP 5005, 20 Hz: numer, v, ω</td><td>cmd_vel_udp (RP4)</td><td>cmd_receiver (Jetson)</td></tr><tr><td>Pozycja z T265</td><td>UDP 5006, 200 Hz</td><td>t265_jetson (Jetson)</td><td>t265_most (RP4)</td></tr><tr><td>Skan z dysparycji</td><td>UDP 5007, ok. 8 Hz</td><td>t265_jetson (Jetson)</td><td>t265_most (RP4)</td></tr><tr><td>Skan laserowy</td><td>/scan, 7 Hz</td><td>sllidar_ros2</td><td>AMCL, przeszkody</td></tr><tr><td>Cel ruchu</td><td>akcja FollowPath</td><td>owal_jazda</td><td>controller_server</td></tr></tbody></table></div></section>
+<script>
+{
+const a=[...document.querySelectorAll('nav a')];
+const show=()=>{const k=a.some(x=>x.hash===location.hash)?location.hash:'#zrealizowana';a.forEach(x=>{const on=x.hash===k;on?x.setAttribute('aria-current','page'):x.removeAttribute('aria-current');document.getElementById('s-'+x.hash.slice(1)).hidden=!on})};
+addEventListener('hashchange',show);show();
+}
+</script>
+</body>
+</html>
