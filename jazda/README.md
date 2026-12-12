@@ -10,6 +10,7 @@ Wszystko w tym folderze dotyczy podejścia 2. Podejście 1 (kamera CSI i sieci n
 | `jetson/` | najnowsze pliki dla Jetsona |
 | `etapy/` | historia krok po kroku: pliki, wyniki, uwagi |
 | `narzedzia/` | diagnostyka i panel, nic nie rusza silnikami |
+| `pomiary/` | tabele z ostatniego przejazdu: 10 okrążeń na MPPI |
 | `docs/architektura.html` | schematy architektury, otwórz w przeglądarce |
 | `INSTRUKCJA.md` | co się uruchamia po kolei, RViz, zmiany względem wersji Olka, inny pokój |
 
